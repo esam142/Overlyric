@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SHARE = ROOT / "share"
 OUT = SHARE / "Overlyric"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 ELECTRON = ROOT / "overlay" / "node_modules" / "electron" / "dist"
 PY = Path(sys.base_prefix)
@@ -84,12 +84,60 @@ def copy_electron() -> None:
 
 
 def make_icon() -> Path:
-    """icon.ico (a PNG inside an .ico) for the shortcuts and the one-click exe."""
-    png = (ROOT / "overlay" / "icon.png").read_bytes()
-    width, height = struct.unpack(">II", png[16:24])
+    """icon.ico (16 to 256 px) for the shortcuts, the Apps list, the app exe and the one-click exe."""
     ico = OUT / "icon.ico"
-    ico.write_bytes(struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", width % 256, height % 256, 0, 0, 1, 32, len(png), 22) + png)
+    shutil.copy2(ROOT / "overlay" / "icon.ico", ico)
+    set_exe_icon(OUT / "Overlyric.exe", ico)
     return ico
+
+
+def set_exe_icon(exe: Path, ico: Path) -> None:
+    """Swap Electron's atom icon in the app exe for ours (what rcedit does), with Windows' own resource API."""
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    RT_ICON, RT_GROUP_ICON = 3, 14
+    k.LoadLibraryExW.restype = ctypes.c_void_p
+    k.BeginUpdateResourceW.restype = ctypes.c_void_p
+    name_of = lambda p: p if p >> 16 == 0 else ctypes.wstring_at(p)  # a number id, or a text name
+    names_cb = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+    lang_cb = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ushort,
+                                 ctypes.c_void_p)
+    as_res = lambda v: ctypes.c_void_p(v) if isinstance(v, int) else ctypes.c_wchar_p(v)
+
+    mod = k.LoadLibraryExW(str(exe), None, 0x2)  # as data only, nothing runs
+    if not mod:
+        raise ctypes.WinError(ctypes.get_last_error())
+    found: dict[int, list] = {RT_ICON: [], RT_GROUP_ICON: []}
+    for kind in found:
+        k.EnumResourceNamesW(ctypes.c_void_p(mod), ctypes.c_void_p(kind),
+                             names_cb(lambda m, t, n, _, kind=kind: found[kind].append(name_of(n)) or 1), None)
+    group, langs = found[RT_GROUP_ICON][0], []
+    k.EnumResourceLanguagesW(ctypes.c_void_p(mod), ctypes.c_void_p(RT_GROUP_ICON), as_res(group),
+                             lang_cb(lambda m, t, n, lang, _: langs.append(lang) or 1), None)
+    k.FreeLibrary(ctypes.c_void_p(mod))
+
+    data = ico.read_bytes()
+    count = struct.unpack("<HHH", data[:6])[2]
+    entries = [struct.unpack("<BBBBHHII", data[6 + 16 * i:22 + 16 * i]) for i in range(count)]
+    h = k.BeginUpdateResourceW(str(exe), False)
+    if not h:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    def put(kind, name, blob):
+        buf = ctypes.create_string_buffer(blob, len(blob)) if blob else None
+        if not k.UpdateResourceW(ctypes.c_void_p(h), ctypes.c_void_p(kind), as_res(name), ctypes.c_ushort(langs[0]),
+                                 buf, len(blob or b"")):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    for old in found[RT_ICON]:
+        put(RT_ICON, old, None)  # drop the atom images
+    group_dir = struct.pack("<HHH", 0, 1, count)
+    for i, (w, ht, colors, _, planes, bits, size, offset) in enumerate(entries, start=1):
+        put(RT_ICON, i, data[offset:offset + size])
+        group_dir += struct.pack("<BBBBHHIH", w, ht, colors, 0, planes or 1, bits or 32, size, i)
+    put(RT_GROUP_ICON, group, group_dir)
+    if not k.EndUpdateResourceW(ctypes.c_void_p(h), False):
+        raise ctypes.WinError(ctypes.get_last_error())
 
 
 def make_launcher(zip_path: Path) -> Path:

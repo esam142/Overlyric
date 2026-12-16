@@ -11,10 +11,13 @@ Listens only while the setting is on and music is playing.
 from __future__ import annotations
 
 import collections
+import os
 import threading
 import time
 
-import numpy as np
+# Tiny FFTs need no math threads; by default numpy's OpenBLAS reserves ~30 MB per CPU core (~480 MB on 16 cores).
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np  # noqa: E402
 
 RATE = 48000
 BLOCK = 1024  # about 21 ms
