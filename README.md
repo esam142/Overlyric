@@ -10,6 +10,9 @@ It's a see-through window, so your clicks go straight through to whatever is und
 
 Lyrics are shown exactly as the song has them, never translated or rewritten.
 
+![Overlyric over Phantom Blade Zero](docs/game.jpg)
+*Over Phantom Blade Zero in borderless window, with the demo song.*
+
 ## Features
 
 - **Words in time with the singer.** It uses real word timings when the lyrics have them and smart syllable timing
@@ -19,6 +22,7 @@ Lyrics are shown exactly as the song has them, never translated or rewritten.
 - **17 color sets, or your own colors**, plus a separate color for the other words.
 - **13 fonts and lots of motion**: how words come in (pop, drop, spin, glitch, drip...), how they move while they
   show (float, bounce, wave, shake, flicker...), how they leave, plus tilt, curve, glow and size.
+- **3D or flat.** In 3D the lines have depth and fly toward you; flat keeps them on the screen.
 - **One key to turn lyrics off** when you just want to hear the song.
 - **A settings panel over your game.** Everything fits on one screen, with a live preview.
 - **Free.** The lyrics come from [LRCLIB](https://lrclib.net), with no account and no API key.
@@ -29,10 +33,14 @@ Lyrics are shown exactly as the song has them, never translated or rewritten.
 
 For Windows 10 and 11.
 
-1. Download **Overlyric.zip** from [Releases](../../releases/latest).
-2. Unzip it anywhere and double-click **Overlyric.exe**. If Windows says "Windows protected your PC", click
-   **More info**, then **Run anyway** (the app isn't signed, that's all).
-3. Play a song in the Spotify app or YouTube Music in your browser. The lyrics appear.
+1. Download **Overlyric.exe** from [Releases](../../releases/latest).
+2. Double-click it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app
+   isn't signed, that's all). The first time, it sets itself up in about 20 seconds and puts Overlyric on your
+   desktop and in the Start menu.
+3. Play a song in the Spotify app or YouTube Music in your browser. The lyrics appear. Press **Insert** for the
+   settings.
+
+To remove it: Windows Settings > Apps > Installed apps > Overlyric > Uninstall.
 
 For games, pick **Borderless window** or **Windowed** in the game's video settings. No window can draw over
 exclusive fullscreen.
@@ -46,18 +54,6 @@ exclusive fullscreen.
 | Tray icon | Settings, Lyrics on/off, Quit |
 
 The settings are also at http://127.0.0.1:8765/ in your browser while Overlyric runs.
-
-## Extras for Deadlock
-
-Overlyric started as lyrics for Valve's Deadlock, so that game gets a few extras:
-
-- **SONG LYRICS in the Esc menu**, under EXIT GAME. Overlyric draws it on top; the game isn't changed.
-- **3D words** that hang in the world and stay put while you turn and walk. The game can't tell the overlay where you
-  are, so it follows your own mouse and W/A/S/D, using your Deadlock sensitivity and FOV, only while Deadlock is in
-  front. Anywhere else the words simply float in place. Switch to flat words in the Deadlock tab.
-- **Lyrics only in Deadlock**, if you want them hidden everywhere else.
-- An optional **HUD mod** that draws the words with the game's own UI. It's for advanced users; see
-  [hud-mod](#hud-mod-optional).
 
 ## Safe to use
 
@@ -79,35 +75,23 @@ npm install
 npm start
 ```
 
-The overlay starts the lyrics app (`companion\lyrics_companion.py`) by itself. To build the zip for Releases, run
-`py -3 build_share.py`. It makes `share\Overlyric.zip` (about 170 MB) with its own Python and Electron inside, so
-nothing has to be installed.
+The overlay starts the lyrics app (`companion\lyrics_companion.py`) by itself. To build the release files, run
+`py -3 build_share.py`. It makes `share\Overlyric.zip` (about 170 MB, with its own Python and Electron inside) and
+`share\Overlyric.exe`, the one-click download: that zip wrapped in a small setup program (`installer\Overlyric.cs`)
+built with the C# compiler that comes with Windows.
 
 | Folder | What's in it |
 |---|---|
 | `companion` | The lyrics app (Python): finds the song, gets timed lyrics, serves the settings and the stage |
 | `companion/web` | The stage that draws the words, and the settings panel |
 | `overlay` | The see-through window (Electron) |
-| `hud-mod`, `web` | The optional Deadlock HUD mod and its bridge page |
-
-### HUD mod (optional)
-
-Deadlock's UI can only open https pages, so the small bridge page in `web` has to be online first, for example by
-dragging the folder onto https://app.netlify.com/drop. Then run, once:
-
-```powershell
-py -3 hud-mod\build_hud_mod.py --bridge-url https://YOUR-SITE.netlify.app/
-```
-
-It installs `game\citadel\addons\pak32_dir.vpk` and never overwrites someone else's addon (pick another number with
-`--slot NN`). Run it again after every Deadlock update; delete the file to remove the mod. The build uses the Modlock
-command-line tool to pack the UI files.
+| `installer` | The one-click Overlyric.exe: unpacks the app, adds shortcuts and an uninstall entry |
 
 ## Credits
 
 Lyrics from [LRCLIB](https://lrclib.net). Built with [Electron](https://www.electronjs.org/) and Python
 ([winrt](https://github.com/pywinrt/pywinrt), [SoundCard](https://github.com/bastibe/SoundCard), NumPy).
-Not affiliated with Valve, Spotify or YouTube.
+Not affiliated with Spotify, YouTube or any game.
 
 ## License
 

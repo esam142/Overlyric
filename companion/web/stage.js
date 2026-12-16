@@ -1,4 +1,4 @@
-// Overlyric on screen: the ranked overlay (overlay.html) and the control
+// Overlyric on screen: the screen overlay (overlay.html) and the control
 // panel's preview (overlay.html?preview=1) both run this. It reads /now, which
 // carries the song line and the settings, and animates each line word by word.
 'use strict'
@@ -8,7 +8,7 @@ const PREVIEW = params.has('preview')
 const FORCE_DEMO = params.has('demo')
 const stage = document.getElementById('stage')
 const pill = document.getElementById('pill')
-// 3D mode: lines live in #world, which the guessed camera (from /view) turns and moves.
+// 3D mode: lines live in #world, seen through a still camera (the preview's looks around).
 const world = document.createElement('div')
 world.id = 'world'
 stage.appendChild(world)
@@ -92,8 +92,7 @@ let lastOk = 0
 let key = ''
 let count = 0
 let lines = []
-let view = { yaw: 0, pitch: 0, x: 0, z: 0, fov: 90 }
-let viewSource = null
+const STILL = { yaw: 0, pitch: 0, x: 0, z: 0, fov: 90 }
 let cam = null // { M: world matrix, f: focal length in px, K: px per game unit }
 const DEG = Math.PI / 180
 const NEAR = 0.18 // as a share of the focal length: closer than this, a line has been walked through
@@ -137,13 +136,6 @@ function restyle() {
   pill.style.setProperty('--font', family)
   stage.style.setProperty('--alpha', S.opacity / 100)
   stage.classList.toggle('world', is3D())
-  if (is3D() && !PREVIEW && !viewSource) {
-    viewSource = new EventSource('/view') // reconnects by itself
-    viewSource.onmessage = (e) => (view = JSON.parse(e.data))
-  } else if (!is3D() && viewSource) {
-    viewSource.close()
-    viewSource = null
-  }
   if (!is3D()) stage.style.perspective = ''
   // Show the new look right away: the current line comes back in the new style.
   retireAll(performance.now(), true)
@@ -160,7 +152,7 @@ function is3D() {
   return S && S.space === 'world'
 }
 
-// The preview has no game: it walks slowly ahead while looking around.
+// The preview walks slowly ahead while looking around, to show off the depth.
 let fake = null
 function previewView(now) {
   if (!fake) fake = { yaw: 0, pitch: 0, x: 0, z: 0, fov: 90, at: now }
@@ -168,13 +160,13 @@ function previewView(now) {
   fake.at = now
   fake.yaw = 22 * Math.sin(now / 5200)
   fake.pitch = 4 * Math.sin(now / 3700)
-  const v = S.walk_speed * 0.6 * dt
+  const v = 180 * dt
   fake.x += Math.sin(fake.yaw * DEG) * v
   fake.z -= Math.cos(fake.yaw * DEG) * v
   return fake
 }
 
-// Deadlock's view: field of view as Source games define it (across a 4:3 frame), camera behind and right of the hero.
+// A game-like view: 90 degree field of view across a 4:3 frame, camera a little behind and right of the middle.
 function camera(v) {
   const f = ((2 / 3) * innerHeight) / Math.tan((v.fov / 2) * DEG)
   const K = f / S.ahead // a line spawned 'ahead' units away shows at its normal screen size
@@ -191,7 +183,7 @@ function camera(v) {
 
 // Turn and move the world, hide lines behind or right on top of the camera, and keep each line's screen spot fresh.
 function moveWorld(now) {
-  cam = camera(PREVIEW ? previewView(now) : view)
+  cam = camera(PREVIEW ? previewView(now) : STILL)
   world.style.transform = cam.M.toString()
   stage.style.perspective = `${cam.f}px`
   for (const l of lines) {
@@ -222,30 +214,6 @@ function powerToast(on, now) {
   toast.classList.toggle('hidden', now > toastUntil)
 }
 
-// SONG LYRICS under EXIT GAME in Deadlock's Esc menu (the lyrics app guesses when that menu is open). The overlay
-// lets clicks through, so it asks the overlay app to catch them only while the pointer is on this entry.
-const menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'menu', className: 'hidden' }))
-menu.innerHTML = '<span class="dot"></span><span>SONG LYRICS</span><span class="state"></span>'
-const host = window.lyricsOverlay // only inside the overlay app
-let menuShown = false
-let catching = false
-
-function catchClicks(on) {
-  if (host && on !== catching) host.clickable((catching = on))
-}
-menu.addEventListener('pointerenter', () => catchClicks(true))
-menu.addEventListener('pointerleave', () => catchClicks(false))
-menu.addEventListener('pointerdown', () => host && host.openSettings())
-
-function drawMenu(show) {
-  if (show !== menuShown) {
-    menuShown = show
-    menu.classList.toggle('hidden', !show)
-    if (!show) catchClicks(false)
-  }
-  if (show) Object.assign(menu.lastChild, { textContent: S.on ? 'ON' : 'OFF', className: S.on ? 'state' : 'state off' })
-}
-
 // "Wait for the singer": the lyrics app's guess (feed.voice) of whether the singer is singing right now.
 let lastVoice = null
 let voiceRose = false
@@ -260,8 +228,7 @@ function frame(now) {
   const offline = now - lastOk > 2000
   const f = offline && !PREVIEW ? null : effective(now)
   if (!PREVIEW) powerToast(S.on, now)
-  drawMenu(!PREVIEW && !offline && !!(feed && feed.menu && feed.focus))
-  const hideAll = !PREVIEW && (offline || !S.on || (S.only_in_game && feed && !feed.focus))
+  const hideAll = !PREVIEW && (offline || !S.on)
   stage.classList.toggle('hidden', hideAll)
   pill.classList.toggle('hidden', hideAll || !S.pill || !f || !f.title || !f.playing)
 

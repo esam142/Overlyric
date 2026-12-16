@@ -3,8 +3,8 @@
 
 Reads the song playing in Spotify or YouTube Music (app or browser tab),
 finds its time-synced lyrics on lrclib.net, and hands the current line, in
-the song's own language (nothing is translated), to the screen overlay and
-the HUD mod, over http://127.0.0.1:<port>/now.
+the song's own language (nothing is translated), to the screen overlay,
+over http://127.0.0.1:<port>/now.
 
 It also serves the control panel (http://127.0.0.1:<port>/) where the look and
 motion are set; every output reads those settings from the same feed.
@@ -17,12 +17,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import bisect
-import ctypes
 import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 import threading
 import time
@@ -35,11 +33,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import lyrics_settings as look
-import view_tracker
 import voice_gate
 
 APP = "overlyric"
-OLD_APP = "deadlock-lyrics"  # the name before 2026-12-16; its folder is copied over once
 VERSION = "1.1"
 USER_AGENT = f"{APP}/{VERSION} (lyrics overlay for desktop and games)"
 LRCLIB = "https://lrclib.net/api"
@@ -354,9 +350,7 @@ class Engine:
     def __init__(self, source: LyricsSource | None, offset_ms: int, demo: bool, store: look.Store):
         self.source = source
         self.store = store
-        self.focus = False  # Deadlock is the window in front
         self.gate = None  # guesses whether the singer is singing right now
-        self.menu = None  # guesses whether Deadlock's Esc menu is open
         self.offset_ms = offset_ms
         self.demo = demo
         self.lock = threading.Lock()
@@ -407,7 +401,7 @@ class Engine:
                 line = self.lines[index][1] if 0 <= index < len(self.lines) else ""
                 upcoming = next((words for _, words, _ in self.lines[index + 1:] if words), "")
                 tagged = self.lines[index][2] if 0 <= index < len(self.lines) else None
-                # Same clock as position_ms, so the HUD can guess the word being sung.
+                # Same clock as position_ms, so the overlay can tell which word is being sung.
                 line_ms = self.times[index] - offset if index >= 0 else 0
                 next_ms = (self.times[index + 1] - offset if index + 1 < len(self.times)
                            else snap.duration_ms)
@@ -431,13 +425,11 @@ class Engine:
 
     def snapshot(self) -> dict:
         with self.lock:
-            return {**self.state, **self.store.feed(), "focus": self.focus,
-                    "voice": self.gate.voice if self.gate else None,
-                    "menu": bool(self.menu and self.menu.open)}
+            return {**self.state, **self.store.feed(), "voice": self.gate.voice if self.gate else None}
 
 
 # --------------------------------------------------------------------------
-# Output: loopback HTTP for the overlay, the panel and the HUD bridge
+# Output: loopback HTTP for the overlay and the panel
 # --------------------------------------------------------------------------
 
 STATUS_PAGE = """<!doctype html><meta charset=utf-8><title>Overlyric</title>
@@ -468,7 +460,7 @@ WEB_FILES = {  # path -> (file in web/, content type)
 }
 
 
-def make_handler(engine: Engine, port: int, allowed_origin: str | None, tracker=None):
+def make_handler(engine: Engine, port: int):
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     own_origins = {f"http://{h}" for h in hosts}
 
@@ -484,31 +476,13 @@ def make_handler(engine: Engine, port: int, allowed_origin: str | None, tracker=
                 return False
             return True
 
-        def _cors(self) -> None:
-            # Only the HUD mod's bridge page may read the feed from another site.
-            origin = self.headers.get("Origin")
-            if origin and origin == allowed_origin:
-                self.send_header("Access-Control-Allow-Origin", origin)
-                self.send_header("Access-Control-Allow-Private-Network", "true")
-                self.send_header("Vary", "Origin")
-
         def _send(self, body: bytes, kind: str) -> None:
             self.send_response(200)
-            self._cors()
             self.send_header("Content-Type", f"{kind}; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-
-        def do_OPTIONS(self):
-            if not self._admit():
-                return
-            self.send_response(204)
-            self._cors()
-            self.send_header("Access-Control-Allow-Methods", "GET")
-            self.send_header("Access-Control-Max-Age", "600")
-            self.end_headers()
 
         def do_GET(self):
             if not self._admit():
@@ -519,8 +493,6 @@ def make_handler(engine: Engine, port: int, allowed_origin: str | None, tracker=
             elif path == "/settings":
                 body = {**look.schema(), "values": engine.store.values, "srev": engine.store.rev}
                 self._send(json.dumps(body).encode("utf-8"), "application/json")
-            elif path == "/view" and tracker:
-                self._stream_view()
             elif path == "/status":
                 self._send(STATUS_PAGE.encode("utf-8"), "text/html")
             elif path in WEB_FILES:
@@ -528,20 +500,6 @@ def make_handler(engine: Engine, port: int, allowed_origin: str | None, tracker=
                 self._send((WEB_DIR / name).read_bytes(), kind)
             else:
                 self.send_error(404)
-
-        def _stream_view(self):
-            # The guessed camera for the overlay's 3D mode, 120 times a second, until the page closes.
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            try:
-                while True:
-                    self.wfile.write(b"data: " + json.dumps(tracker.snapshot()).encode() + b"\n\n")
-                    self.wfile.flush()
-                    time.sleep(1 / 120)
-            except OSError:
-                pass
 
         def do_POST(self):
             # Only the panel itself may change settings: same origin, JSON, small.
@@ -564,57 +522,14 @@ def make_handler(engine: Engine, port: int, allowed_origin: str | None, tracker=
     return Handler
 
 
-class GameFocus:
-    """Is Deadlock the window in front? Reads only the foreground window's process name."""
-
-    def __init__(self):
-        self.hwnd = None
-        self.result = False
-
-    def check(self) -> bool:
-        try:
-            user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
-        except AttributeError:  # not Windows
-            return False
-        hwnd = user32.GetForegroundWindow()
-        if hwnd == self.hwnd:
-            return self.result
-        self.hwnd, self.result = hwnd, False
-        pid = ctypes.c_ulong()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        handle = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if handle:
-            try:
-                size = ctypes.c_ulong(1024)
-                name = ctypes.create_unicode_buffer(size.value)
-                if kernel32.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(size)):
-                    self.result = Path(name.value).name.lower() == "deadlock.exe"
-            finally:
-                kernel32.CloseHandle(handle)
-        return self.result
-
-
-def bridge_origin(config: Path) -> str | None:
-    """The site of the HUD bridge page saved by build_hud_mod.py, if any."""
-    try:
-        url = urllib.parse.urlsplit(json.loads(config.read_text("utf-8"))["bridge_url"])
-        return f"{url.scheme}://{url.netloc}" if url.scheme == "https" and url.netloc else None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
 def default_cache_dir() -> Path:
     base = Path(os.environ.get("LOCALAPPDATA") or os.path.join(Path.home(), ".cache"))
-    if (base / OLD_APP).is_dir() and not (base / APP).exists():
-        shutil.copytree(base / OLD_APP, base / APP)  # keep settings and cached lyrics from before the rename
     return base / APP / "lyrics-cache"
 
 
 async def media_loop(media, engine: Engine) -> None:
     failures = 0
-    focus = GameFocus()
     while True:
-        engine.focus = focus.check()
         try:
             engine.update(await media.read())
             failures = 0
@@ -629,20 +544,15 @@ async def media_loop(media, engine: Engine) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Synced lyrics for Deadlock (screen overlay + HUD mod)")
-    parser.add_argument("--port", type=int, default=8765, help="loopback port for the HUD bridge (8765)")
+    parser = argparse.ArgumentParser(description="Synced song lyrics over your desktop or any game")
+    parser.add_argument("--port", type=int, default=8765, help="loopback port for the overlay and the settings (8765)")
     parser.add_argument("--player", default="auto",
                         help="auto (default: Spotify or YouTube Music, whichever is playing), "
                              "spotify, youtube, any, or part of an app id")
     parser.add_argument("--offset-ms", type=int, default=0,
                         help="show lyrics this many ms earlier (negative = later)")
-    parser.add_argument("--origin", default=None,
-                        help="the HUD bridge page's site, e.g. https://my-site.netlify.app "
-                             "(default: read from hud-mod/config.json)")
     parser.add_argument("--demo", action="store_true", help="play a fake song instead of reading Spotify / YouTube Music")
     args = parser.parse_args()
-    if args.origin is None:
-        args.origin = bridge_origin(Path(__file__).resolve().parent.parent / "hud-mod" / "config.json")
     sys.stdout.reconfigure(errors="replace")  # song titles must never crash logging to a redirected console
 
     source = None if args.demo else LyricsSource(default_cache_dir())
@@ -650,19 +560,11 @@ def main() -> None:
     engine = Engine(source, args.offset_ms, args.demo, store)
     media = DemoMedia() if args.demo else WindowsMedia(args.player.lower())
 
-    # The overlay's 3D mode follows your mouse and W/A/S/D, only while lyrics are on, in 3D, with Deadlock in front.
-    tracker = view_tracker.Tracker(
-        focus=lambda: engine.focus and store.values["on"] and store.values["space"] == "world",
-        tune=lambda: (store.values["walk_speed"], store.values["turn_match"] / 100))
-    tracker.start()
-    # The overlay's SONG LYRICS entry shows while Deadlock's Esc menu is open.
-    engine.menu = view_tracker.MenuWatch(focus=lambda: engine.focus)
-    engine.menu.start()
     # Listens to the speakers only while lyrics are on, "Wait for the singer" is on and music is playing.
     engine.gate = voice_gate.VoiceGate(
         enabled=lambda: store.values["on"] and store.values["voice_gate"] and bool(engine.state.get("playing")))
     engine.gate.start()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(engine, args.port, args.origin, tracker))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(engine, args.port))
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     log(f"Overlyric companion {VERSION}")

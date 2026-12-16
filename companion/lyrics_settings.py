@@ -1,5 +1,5 @@
-"""Look and motion settings shared by the control panel, the screen overlay
-and the HUD mod. One list of fields: the panel builds its
+"""Look and motion settings shared by the control panel and the screen
+overlay. One list of fields: the panel builds its
 controls from it, and every value that comes back is checked against it."""
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 # (key, label, kind, default, options or (lo, hi), group, help)
-# Choice options are (value, label). "where" says which outputs use it.
+# Choice options are (value, label).
 FIELDS: list[dict] = [
     # The panel draws this one as the big ON/OFF button at the top, not in a group.
     dict(key="on", label="Lyrics on", kind="bool", default=True, group="Look"),
@@ -28,17 +28,15 @@ FIELDS: list[dict] = [
         ("last", "Last word"), ("all", "Every word"), ("random", "Random words"), ("none", "None, all white")]),
     dict(key="accent_size", label="Colored word size", kind="range", default=160, range=(100, 250),
          unit="%", group="Look"),
-    dict(key="glow", label="Glow", kind="range", default=55, range=(0, 100), unit="%", group="Look",
-         where=["overlay", "hud"]),
+    dict(key="glow", label="Glow", kind="range", default=55, range=(0, 100), unit="%", group="Look"),
     dict(key="shadow", label="Solid shadow", kind="bool", default=True, group="Look"),
-    dict(key="font", label="Font", kind="choice", default="bold", group="Look", where=["overlay"], options=[
+    dict(key="font", label="Font", kind="choice", default="bold", group="Look", options=[
         ("bold", "Bold"), ("wide", "Wide"), ("impact", "Poster"), ("sport", "Sport"), ("serif", "Serif"),
         ("rounded", "Rounded"), ("comic", "Comic"), ("mono", "Typewriter"), ("marker", "Marker"),
         ("script", "Script"), ("horror", "Horror"), ("retro", "Retro"), ("stencil", "Stencil")]),
-    dict(key="opacity", label="Word opacity", kind="range", default=100, range=(30, 100), unit="%", group="Look",
-         where=["overlay"]),
+    dict(key="opacity", label="Word opacity", kind="range", default=100, range=(30, 100), unit="%", group="Look"),
     dict(key="size", label="Size", kind="range", default=100, range=(50, 200), unit="%", group="Look"),
-    dict(key="case", label="Letters", kind="choice", default="as_is", group="Look", where=["overlay", "hud"],
+    dict(key="case", label="Letters", kind="choice", default="as_is", group="Look",
          options=[("as_is", "As sung"), ("upper", "CAPITALS"), ("lower", "lowercase")]),
     # Motion
     dict(key="reveal", label="Words appear", kind="choice", default="sung", group="Motion", options=[
@@ -47,11 +45,11 @@ FIELDS: list[dict] = [
     dict(key="enter", label="Coming in", kind="choice", default="twist", group="Motion", options=[
         ("twist", "Twist in"), ("pop", "Pop"), ("drop", "Drop and bounce"), ("rise", "Rise up"),
         ("slide", "Slide"), ("spin", "Spin"), ("zoom", "Slam"), ("glitch", "Glitch"), ("drip", "Drip")]),
-    dict(key="drift", label="Lines move", kind="choice", default="toward", group="Motion", where=["overlay"], options=[
+    dict(key="drift", label="Lines move", kind="choice", default="toward", group="Motion", options=[
         ("toward", "Come toward me"), ("past", "Rush past me"), ("away", "Drift away"), ("swirl", "Swirl"),
         ("none", "Stay still")]),
     dict(key="drift_power", label="Movement strength", kind="range", default=100, range=(20, 200), unit="%",
-         group="Motion", where=["overlay"]),
+         group="Motion"),
     dict(key="idle", label="While showing", kind="choice", default="float", group="Motion", options=[
         ("float", "Float"), ("bounce", "Jump"), ("wave", "Wave"), ("sway", "Sway"), ("pulse", "Pulse"),
         ("jelly", "Jelly"), ("shake", "Shake"), ("flicker", "Flicker"), ("none", "Still")]),
@@ -61,8 +59,8 @@ FIELDS: list[dict] = [
     dict(key="leave", label="Leaving", kind="choice", default="word", group="Motion", options=[
         ("word", "Word by word"), ("line", "Whole line at once")]),
     dict(key="voice_gate", label="Wait for the singer (listens to the music)", kind="bool", default=True,
-         group="Motion", where=["overlay"]),
-    dict(key="adapt", label="Speed up for fast lyrics", kind="bool", default=True, group="Motion", where=["overlay"]),
+         group="Motion"),
+    dict(key="adapt", label="Speed up for fast lyrics", kind="bool", default=True, group="Motion"),
     dict(key="sync", label="Lyrics timing (+ shows earlier)", kind="range", default=0, range=(-1500, 1500),
          unit=" ms", group="Motion"),
     dict(key="speed", label="Animation speed", kind="range", default=100, range=(50, 200), unit="%",
@@ -73,24 +71,16 @@ FIELDS: list[dict] = [
         ("bottom", "Bottom, karaoke")]),
     dict(key="tilt", label="Sideways tilt", kind="range", default=50, range=(0, 100), unit="%", group="Layout"),
     dict(key="curve", label="Curve", kind="range", default=50, range=(0, 100), unit="%", group="Layout"),
-    dict(key="next_line", label="When the next line comes", kind="choice", default="replace", group="Layout",
-         where=["overlay"], options=[("replace", "Old line leaves right away"), ("stack", "Old lines stay a while")]),
+    dict(key="next_line", label="When the next line comes", kind="choice", default="replace", group="Layout", options=[("replace", "Old line leaves right away"), ("stack", "Old lines stay a while")]),
     dict(key="lines", label="Lines on screen", kind="range", default=3, range=(1, 4), group="Layout"),
     dict(key="stay", label="Line stays", kind="range", default=8, range=(2, 15), unit="s", group="Layout"),
-    dict(key="clear_center", label="Keep the crosshair clear", kind="bool", default=True, group="Layout",
-         where=["overlay", "hud"]),
+    dict(key="clear_center", label="Keep the crosshair clear", kind="bool", default=True, group="Layout"),
     dict(key="pill", label="Now playing bar", kind="bool", default=True, group="Layout"),
     # Outputs
-    dict(key="only_in_game", label="Show lyrics only while Deadlock is in front", kind="bool", default=False,
-         group="Screen overlay", where=["overlay"]),
-    dict(key="space", label="Overlay words", kind="choice", default="world", group="Screen overlay",
-         where=["overlay"], options=[("world", "3D, stay put in the world"), ("flat", "Flat on the screen")]),
-    dict(key="ahead", label="3D: how far ahead words appear", kind="range", default=1100, range=(400, 2500),
-         unit=" units", group="Screen overlay", where=["overlay"]),
-    dict(key="walk_speed", label="3D: walk speed", kind="range", default=300, range=(100, 800), unit=" units/s",
-         group="Screen overlay", where=["overlay"]),
-    dict(key="turn_match", label="3D: turn match", kind="range", default=100, range=(50, 200), unit="%",
-         group="Screen overlay", where=["overlay"]),
+    dict(key="space", label="Words in", kind="choice", default="world", group="Screen overlay",
+         options=[("world", "3D, with depth"), ("flat", "Flat on the screen")]),
+    dict(key="ahead", label="3D: how far away", kind="range", default=1100, range=(400, 2500),
+         unit=" units", group="Screen overlay"),
 ]
 
 PALETTES = {

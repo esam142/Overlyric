@@ -209,9 +209,8 @@ if (ingame) {
 const TABS = [
   ['Text', ['font', 'case', 'size', 'accent', 'accent_size', 'glow', 'shadow', 'opacity']],
   ['Animation', ['reveal', 'enter', 'idle', 'exit', 'leave', 'speed']],
-  ['Movement', ['drift', 'drift_power', 'place', 'tilt', 'curve', 'clear_center']],
+  ['Movement', ['space', 'ahead', 'drift', 'drift_power', 'place', 'tilt', 'curve', 'clear_center']],
   ['Timing', ['sync', 'voice_gate', 'adapt', 'next_line', 'lines', 'stay', 'pill']],
-  ['Deadlock', ['only_in_game', 'space', 'ahead', 'walk_speed', 'turn_match']],
 ]
 const HINTS = {
   reveal: '"In time with the singer" keeps every word with the song.',
@@ -220,8 +219,7 @@ const HINTS = {
   voice_gate: 'Listens to the music and holds the next word while the singer pauses.',
   adapt: 'Fast songs get quicker animations, so words never pile up.',
   clear_center: 'No words over your crosshair.',
-  only_in_game: 'Off: lyrics show over any app.',
-  space: '3D words stay put while you turn and walk in Deadlock.',
+  space: '3D gives the words depth as they fly at you; flat keeps them on the screen.',
 }
 const ANIMATED = { enter: (v) => ENTER[v], idle: (v) => IDLE[v], exit: (v) => EXIT[v]?.() }
 

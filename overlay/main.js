@@ -1,10 +1,10 @@
 // Overlyric: a see-through window over the whole screen that shows the lyrics (clicks pass
 // through it), and the settings panel, which Insert opens over the game. It starts the lyrics app
 // itself when it isn't running. It never touches the game (no injection, no game files, no game
-// memory), so it is safe in ranked. Deadlock must run borderless or windowed, not exclusive fullscreen.
+// memory), so it is safe in online games. Games must run borderless or windowed, not exclusive fullscreen.
 const path = require('node:path')
 const { spawn } = require('node:child_process')
-const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, screen } = require('electron')
+const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, screen } = require('electron')
 
 const BASE = process.env.OVERLYRIC_URL || 'http://127.0.0.1:8765'
 let win
@@ -35,25 +35,18 @@ function createOverlay() {
     x, y, width, height,
     transparent: true, backgroundColor: '#00000000', frame: false, hasShadow: false,
     resizable: false, movable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, show: false,
-    webPreferences: { backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') },
+    webPreferences: { backgroundThrottling: false },
   })
-  // Clicks pass through to the game; pointer moves still reach the page so it can tell when it's on the menu entry.
-  win.setIgnoreMouseEvents(true, { forward: true })
+  // Clicks pass straight through to the game or app underneath.
+  win.setIgnoreMouseEvents(true)
   win.setAlwaysOnTop(true, 'screen-saver')
   win.once('ready-to-show', () => {
     win.showInactive()
     win.setBounds({ x, y, width, height }) // Windows trims new windows to above the taskbar; cover the whole screen
   })
-  win.webContents.on('did-start-loading', () => win.setIgnoreMouseEvents(true, { forward: true }))
+  win.webContents.on('did-start-loading', () => win.setIgnoreMouseEvents(true))
   load(win, '/overlay')
 }
-
-ipcMain.on('clickable', (event, on) => {
-  if (event.sender === win?.webContents) win.setIgnoreMouseEvents(!on, { forward: true })
-})
-ipcMain.on('open-settings', (event) => {
-  if (event.sender === win?.webContents && !panel?.isVisible()) togglePanel()
-})
 
 // The lyrics app may still be starting: keep trying until the page loads.
 function load(w, page) {

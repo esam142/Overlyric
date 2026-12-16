@@ -1,7 +1,6 @@
 # Downloads and builds
 node_modules/
 share/
-hud-mod/build/
 __pycache__/
 # Your own run logs and working notes
 companion/logs/
