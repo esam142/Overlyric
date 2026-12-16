@@ -1,0 +1,13 @@
+{
+  "name": "overlyric",
+  "version": "1.0.0",
+  "private": true,
+  "description": "See-through window that shows song lyrics over your desktop or any game. It never touches the game.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.0"
+  }
+}

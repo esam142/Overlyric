@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlyric: control panel</title>
+<script src="/looks.js"></script>
+<style>
+  :root { --bg: #0b0910; --card: #14111c; --card2: #1c1827; --line: #2a2436; --ink: #f3eeff; --mute: #9d95b0; --dim: #6f6884;
+          --pink: #ff2e97; --cyan: #00e5ff; --lime: #b8ff1f; --ink-shadow: #14062B; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--ink);
+         font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+         background: radial-gradient(900px 520px at 0 0, #ff2e9716, transparent 62%),
+                     radial-gradient(900px 620px at 100% 100%, #00e5ff12, transparent 62%), var(--bg); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--line); background: #0e0b15d9; }
+  .brand { font: 900 19px/1 "Segoe UI Black", "Arial Black", sans-serif; letter-spacing: .02em; white-space: nowrap;
+           text-shadow: 2px 2px 0 var(--ink-shadow); }
+  .brand b { color: var(--pink); text-shadow: 2px 2px 0 var(--ink-shadow), 0 0 14px #ff2e9799; }
+  #power { border: 0; border-radius: 99px; padding: 8px 16px; font-weight: 800; letter-spacing: .06em; white-space: nowrap;
+           background: #2a2536; color: var(--mute); }
+  #power.on { background: var(--pink); color: var(--ink-shadow); box-shadow: 0 0 18px #ff2e9766; }
+  #power kbd { font: 700 10.5px "Segoe UI", sans-serif; opacity: .7; margin-left: 6px; }
+  .song { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 6px 12px;
+          background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .eq { display: flex; align-items: flex-end; gap: 2px; width: 17px; height: 17px; flex: none; }
+  .eq i { flex: 1; height: 25%; border-radius: 1px; background: var(--dim); }
+  .eq.on i { animation: eq .8s ease-in-out infinite alternate; background: var(--pink); }
+  .eq.on i:nth-child(2) { animation-delay: -.35s; background: var(--cyan); }
+  .eq.on i:nth-child(3) { animation-delay: -.6s; background: var(--lime); }
+  @keyframes eq { from { height: 18%; } to { height: 100%; } }
+  .song-text { min-width: 0; display: flex; flex-direction: column; }
+  #title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sub { color: var(--mute); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { margin-left: auto; flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+           background: #262131; color: var(--mute); white-space: nowrap; }
+  .badge.ok { background: #b8ff1f1f; color: var(--lime); }
+  .badge.wait { color: var(--cyan); }
+  .badge.miss { background: #ff2e971f; color: #ff8cc6; }
+  .sync { display: flex; align-items: center; gap: 5px; padding: 5px 6px 5px 12px; background: var(--card);
+          border: 1px solid var(--line); border-radius: 12px; }
+  .sync .lbl { color: var(--mute); font-size: 12px; white-space: nowrap; }
+  .sync button { border: 1px solid var(--line); background: var(--card2); border-radius: 8px; padding: 4px 10px; white-space: nowrap; }
+  .sync button:hover { border-color: var(--cyan); }
+  #syncval { min-width: 104px; border: 0; background: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #back { color: var(--mute); font-size: 12px; white-space: nowrap; }
+  #back kbd { font: 700 11px "Segoe UI", sans-serif; color: var(--ink); background: var(--line); border-radius: 5px; padding: 1px 6px; }
+
+  /* Three columns, each fits without scrolling at the in-game panel size */
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px minmax(0, 1fr) 390px; gap: 16px; padding: 14px 18px 16px; }
+  .col { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
+  h2 { margin: 0 0 9px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+       font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); }
+  h2 small { letter-spacing: 0; text-transform: none; font-weight: 400; font-size: 12px; color: var(--dim); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+
+  /* Styles */
+  .styles { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .style { position: relative; height: 54px; padding: 0 6px; overflow: hidden; border-radius: 11px; border: 1px solid var(--line);
+           background: #0d0b12; display: grid; place-items: center; transition: transform .12s, border-color .12s; }
+  .style::before { content: ""; position: absolute; inset: 0; opacity: .28;
+                   background: radial-gradient(130% 150% at 0 0, var(--c1), transparent 55%), radial-gradient(130% 150% at 100% 100%, var(--c2), transparent 55%); }
+  .style .t { position: relative; display: block; font-size: 15px; line-height: 1; text-align: center; transform: rotate(-4deg); }
+  .style .t span { display: inline-block; }
+  .style:hover { transform: translateY(-1px); border-color: #51476a; }
+  .style.on { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink), 0 0 16px #ff2e9740; }
+  .wide-btn { width: 100%; border: 1px dashed #3a3349; background: none; border-radius: 11px; padding: 9px; color: var(--mute); font-weight: 600; }
+  .wide-btn:hover { color: var(--ink); border-color: var(--pink); }
+
+  /* Preview */
+  .frame { position: relative; flex: 0 1 auto; min-height: 150px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #000; }
+  .frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
+  .seg { display: inline-flex; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; }
+  .seg button { border: 0; background: none; color: var(--mute); padding: 5px 13px; border-radius: 99px; font-size: 13px; white-space: nowrap; }
+  .seg button.on { background: var(--ink); color: var(--ink-shadow); font-weight: 700; }
+  .note { color: var(--mute); font-size: 12.5px; }
+  #saved { color: var(--lime); font-size: 12.5px; opacity: 0; transition: opacity .3s; }
+  #saved.show { opacity: 1; }
+
+  /* Colors */
+  .pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 7px; }
+  .pal { padding: 5px; text-align: left; border: 1px solid var(--line); background: var(--card2); border-radius: 10px; }
+  .pal:hover { border-color: #51476a; }
+  .pal .strip { display: flex; height: 15px; overflow: hidden; border-radius: 6px; }
+  .pal .strip i { flex: 1; }
+  .pal .nm { display: block; margin-top: 4px; font-size: 12px; color: var(--mute); }
+  .pal.on { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+  .pal.on .nm { color: var(--ink); }
+  .mine { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 11px; }
+  .mine .lbl { color: var(--mute); font-size: 12.5px; margin-right: 2px; }
+  .mine .other { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .mine .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+  input[type=color] { width: 32px; height: 32px; padding: 0; border: 2px solid #ffffff26; border-radius: 9px; background: none; cursor: pointer; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: 6px; }
+  .mini { border: 1px solid var(--line); background: var(--card2); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+  .mini:hover:not(:disabled) { border-color: var(--pink); }
+  .mini:disabled { opacity: .35; cursor: default; }
+
+  /* Fine-tuning tabs */
+  .tabs { display: flex; gap: 3px; flex: none; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .tabs button { flex: 1; border: 0; background: none; color: var(--mute); padding: 7px 2px; border-radius: 9px; font-weight: 600; font-size: 13px; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.on { background: var(--card2); color: var(--ink); box-shadow: inset 0 -2px 0 var(--pink); }
+  .field { padding: 7px 2px 8px; border-bottom: 1px solid #ffffff0b; }
+  .field:last-child { border-bottom: 0; }
+  .field .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+  .field .name { font-weight: 600; }
+  .field .val { color: var(--mute); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .field .hint { margin-top: 5px; color: var(--dim); font-size: 12px; }
+  .field.bool .head { margin: 0; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 99px; padding: 4px 10px; font-size: 13px; }
+  .chip span { display: inline-block; }
+  .chip:hover { border-color: #5a4f72; }
+  .chip.on { background: var(--pink); border-color: var(--pink); color: var(--ink-shadow); font-weight: 700; }
+  .fonts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .font { overflow: hidden; padding: 4px 4px 3px; border: 1px solid var(--line); background: var(--card2); border-radius: 10px;
+          font-size: 16px; line-height: 1.15; white-space: nowrap; }
+  .font:hover { border-color: #5a4f72; }
+  .font.on { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+  input[type=range] { width: 100%; margin: 0; accent-color: var(--pink); }
+  .switch { position: relative; flex: none; width: 44px; height: 24px; padding: 0; border: 0; border-radius: 99px; background: #2e2939; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .switch.on { background: var(--pink); }
+  .switch.on::after { left: 23px; }
+  .reset { align-self: flex-start; border: 1px solid var(--line); background: none; color: var(--mute); border-radius: 99px; padding: 6px 14px; font-size: 13px; }
+  .reset:hover { color: var(--ink); border-color: var(--pink); }
+
+  @media (max-width: 1240px) { main { grid-template-columns: 236px minmax(0, 1fr) 350px; gap: 12px; } .sync .lbl { display: none; } }
+  /* Short screens (small laptops): tighter, so still nothing to scroll */
+  @media (max-height: 800px) {
+    .top { padding: 7px 14px; } main { padding: 10px 14px; }
+    .field { padding: 5px 2px 6px; } .field .hint { display: none; }
+    .field.range { display: grid; grid-template-columns: 10.5em 1fr; align-items: center; column-gap: 12px; } .field.range .head { margin: 0; }
+    .fonts { grid-template-columns: repeat(4, 1fr); } .font { font-size: 13.5px; }
+    .pals { gap: 5px; } .pal { padding: 4px; } .pal .strip { height: 11px; } .pal .nm { margin-top: 2px; font-size: 11.5px; }
+    .mine { margin-top: 8px; } input[type=color] { width: 28px; height: 28px; }
+  }
+  @media (max-width: 960px) { body { overflow: auto; } main { grid-template-columns: 1fr; } .col { overflow: visible; } .top { flex-wrap: wrap; } }
+</style>
+
+<header class="top">
+  <div class="brand">OVER<b>LYRIC</b></div>
+  <button id="power" role="switch" aria-checked="true">LYRICS ON</button>
+  <div class="song" aria-live="polite">
+    <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="song-text"><span id="title">Looking for a song…</span><span id="sub"></span></div>
+    <span class="badge" id="badge" hidden></span>
+  </div>
+  <div class="sync" title="Words before the singer? Press Later. Words after? Press Earlier.">
+    <span class="lbl">Words</span>
+    <button id="earlier" aria-label="Show words earlier">◀ Earlier</button>
+    <button id="syncval" title="Back to on time">On time</button>
+    <button id="later" aria-label="Show words later">Later ▶</button>
+  </div>
+  <div id="back" hidden><kbd></kbd> or <kbd>Esc</kbd> back to game</div>
+</header>
+
+<main>
+  <section class="col" aria-label="Styles">
+    <div>
+      <h2>Styles <small>one click, whole look</small></h2>
+      <div class="styles" id="styles"></div>
+    </div>
+    <button class="wide-btn" id="surprise">🎲 Surprise me</button>
+  </section>
+
+  <section class="col" aria-label="Preview and colors">
+    <div class="frame"><iframe id="preview" src="/overlay?preview=1" title="Preview of the lyrics on screen"></iframe></div>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Preview shows">
+        <button id="live" class="on">Live song</button><button id="demo">Demo song</button>
+      </div>
+      <span class="note" id="pnote"></span>
+      <span id="saved">✓ Saved</span>
+    </div>
+    <div class="card">
+      <h2>Colors <small>click a set, or make your own below</small></h2>
+      <div class="pals" id="pals"></div>
+      <div class="mine" id="mine"></div>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Fine-tuning">
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+    <div class="card" id="tab" role="tabpanel"></div>
+    <button class="reset" id="reset">Reset everything</button>
+  </section>
+</main>
+
+<script>
+'use strict'
+// Opened over the game by the overlay app (?ingame=<settings key>&power=<on/off key>).
+const query = new URLSearchParams(location.search)
+const ingame = query.get('ingame')
+const powerKey = query.get('power')
+if (ingame) {
+  document.querySelector('#back kbd').textContent = ingame
+  document.getElementById('back').hidden = false
+}
+
+// Fine-tuning tabs: which settings each shows. Colors and styles have their own places.
+const TABS = [
+  ['Text', ['font', 'case', 'size', 'accent', 'accent_size', 'glow', 'shadow', 'opacity']],
+  ['Animation', ['reveal', 'enter', 'idle', 'exit', 'leave', 'speed']],
+  ['Movement', ['drift', 'drift_power', 'place', 'tilt', 'curve', 'clear_center']],
+  ['Timing', ['sync', 'voice_gate', 'adapt', 'next_line', 'lines', 'stay', 'pill']],
+  ['Deadlock', ['only_in_game', 'space', 'ahead', 'walk_speed', 'turn_match']],
+]
+const HINTS = {
+  reveal: '"In time with the singer" keeps every word with the song.',
+  enter: 'Point at an effect to see it move.',
+  sync: 'Words before the singer? Move it toward later (left).',
+  voice_gate: 'Listens to the music and holds the next word while the singer pauses.',
+  adapt: 'Fast songs get quicker animations, so words never pile up.',
+  clear_center: 'No words over your crosshair.',
+  only_in_game: 'Off: lyrics show over any app.',
+  space: '3D words stay put while you turn and walk in Deadlock.',
+}
+const ANIMATED = { enter: (v) => ENTER[v], idle: (v) => IDLE[v], exit: (v) => EXIT[v]?.() }
+
+let schema = null
+let values = {}
+let byKey = {}
+let tab = 'Text'
+let timer = 0
+let pending = {}
+let feed = null
+
+const $ = (id) => document.getElementById(id)
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props)
+  e.append(...kids)
+  return e
+}
+
+async function load() {
+  schema = await (await fetch('/settings', { cache: 'no-store' })).json()
+  values = schema.values
+  byKey = Object.fromEntries(schema.fields.map((f) => [f.key, f]))
+  draw()
+}
+
+// Changes show at once; they reach the lyrics app a moment later.
+function save(patch, reset = false, redraw = true) {
+  Object.assign(values, patch)
+  Object.assign(pending, patch)
+  if (redraw) draw()
+  clearTimeout(timer)
+  timer = setTimeout(async () => {
+    const body = JSON.stringify(reset ? { reset: true, values: {} } : { values: pending })
+    pending = {}
+    const r = await fetch('/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+    if (r.ok) {
+      values = (await r.json()).values
+      if (document.activeElement?.type !== 'range') draw() // redrawing would drop a slider mid-drag
+      $('saved').classList.add('show')
+      setTimeout(() => $('saved').classList.remove('show'), 900)
+    }
+  }, reset ? 0 : 120)
+}
+
+function draw() {
+  drawPower()
+  drawSync()
+  drawStyles()
+  drawColors()
+  drawTabs()
+}
+
+function drawPower() {
+  const p = $('power')
+  p.className = values.on ? 'on' : ''
+  p.setAttribute('aria-checked', String(values.on))
+  p.replaceChildren(values.on ? 'LYRICS ON' : 'LYRICS OFF', ...(powerKey ? [el('kbd', { textContent: powerKey })] : []))
+  p.title = values.on ? 'Turn the lyrics off and just listen' : 'Turn the lyrics back on'
+}
+
+function syncText(ms) {
+  if (!ms) return 'On time'
+  const size = Math.abs(ms) < 1000 ? `${Math.abs(ms)} ms` : `${(Math.abs(ms) / 1000).toFixed(2)} s`
+  return `${size} ${ms > 0 ? 'earlier' : 'later'}`
+}
+function drawSync() {
+  $('syncval').textContent = syncText(values.sync)
+}
+function nudge(ms) {
+  const [lo, hi] = byKey.sync.range
+  save({ sync: Math.max(lo, Math.min(hi, values.sync + ms)) })
+}
+
+// The look a style or the current settings give: the colors in play.
+const paletteOf = (v) => (v.palette === 'custom' ? v.colors : schema.palettes[v.palette] || ['#FFFFFF'])
+
+// A sample word in a look: font, case, color, glow and ink shadow, like on screen.
+function sample(text, look, color) {
+  const [family, weight, spacing, stretch] = FONTS[look.font] || FONTS.bold
+  const shadow = []
+  if (look.shadow) shadow.push(`1.5px 1.5px 0 #14062B`)
+  if (look.glow > 0) shadow.push(`0 0 ${(look.glow / 100) * 10}px ${color}`)
+  return el('span', { textContent: text, style: `font-family:${family};font-weight:${weight};letter-spacing:${spacing};` +
+    `font-stretch:${stretch};color:${color};text-shadow:${shadow.join(',') || 'none'};` +
+    `text-transform:${{ upper: 'uppercase', lower: 'lowercase' }[look.case] || 'none'}` })
+}
+
+function sameLook(style) {
+  return Object.entries(style).every(([k, v]) => String(values[k]).toUpperCase() === String(v).toUpperCase())
+}
+
+function drawStyles() {
+  $('styles').replaceChildren(...Object.entries(schema.presets).map(([name, style]) => {
+    const pal = schema.palettes[style.palette]
+    const words = name.split(' ')
+    const text = el('span', { className: 't' })
+    words.forEach((w, i) => {
+      const colored = style.accent === 'all' || style.accent === 'random' ? true : i === words.length - 1
+      const color = style.accent === 'none' ? style.plain_color : colored ? pal[i % pal.length] : style.plain_color
+      text.append(sample(w, style, color), i < words.length - 1 ? ' ' : '')
+    })
+    const b = el('button', { className: sameLook(style) ? 'style on' : 'style', title: `${name}: apply this look`,
+      onclick: () => save({ ...style }) }, text)
+    b.style.setProperty('--c1', pal[0])
+    b.style.setProperty('--c2', pal[1 % pal.length])
+    b.setAttribute('aria-pressed', String(sameLook(style)))
+    return b
+  }))
+}
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
+const opts = (key) => byKey[key].options.map((o) => o.value)
+function surprise() {
+  save({
+    palette: pick(opts('palette').filter((p) => p !== 'custom' && p !== 'mono')), font: pick(opts('font')),
+    accent: pick(['last', 'all', 'random']), enter: pick(opts('enter')), idle: pick(opts('idle')), exit: pick(opts('exit')),
+    drift: pick(opts('drift')), case: pick(['as_is', 'upper']), glow: Math.round(20 + Math.random() * 70),
+    tilt: Math.round(10 + Math.random() * 80), curve: Math.round(Math.random() * 90), reveal: 'sung',
+  })
+}
+
+// Colors: hex <-> hue, for new and shuffled colors.
+function hexToHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return [0, 0, l]
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [h * 60, s, l]
+}
+function hslToHex(h, s, l) {
+  const f = (n) => {
+    const k = (n + h / 30) % 12
+    const c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(c * 255).toString(16).padStart(2, '0')
+  }
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase()
+}
+
+function drawColors() {
+  const choices = byKey.palette.options
+  $('pals').replaceChildren(...choices.map((o) => {
+    const set = o.value === 'custom' ? values.colors : schema.palettes[o.value]
+    const on = values.palette === o.value
+    const b = el('button', { className: on ? 'pal on' : 'pal', onclick: () => save({ palette: o.value }) },
+      el('span', { className: 'strip' }, ...set.map((c) => el('i', { style: `background:${c}` }))),
+      el('span', { className: 'nm', textContent: o.label }))
+    b.setAttribute('aria-pressed', String(on))
+    return b
+  }))
+
+  // Editing any color turns the set in play into "My colors".
+  const current = paletteOf(values)
+  const setMine = (colors) => save({ palette: 'custom', colors })
+  const swatches = current.map((c, i) => {
+    const input = el('input', { type: 'color', value: c.toLowerCase(), title: 'Change this color' })
+    input.setAttribute('aria-label', `Color ${i + 1}`)
+    input.onchange = () => setMine(current.map((x, j) => (j === i ? input.value.toUpperCase() : x)))
+    return input
+  })
+  const [h, s, l] = hexToHsl(current[current.length - 1])
+  const plain = el('input', { type: 'color', value: values.plain_color.toLowerCase(), title: 'Color of the other words' })
+  plain.setAttribute('aria-label', 'Other words color')
+  plain.onchange = () => save({ plain_color: plain.value.toUpperCase() })
+  $('mine').replaceChildren(
+    el('span', { className: 'lbl', textContent: 'Colors in play' }), ...swatches,
+    el('button', { className: 'mini', textContent: '+', title: 'Add a color', disabled: current.length >= 8,
+      onclick: () => setMine([...current, hslToHex((h + 40) % 360, Math.max(s, 0.7), Math.min(Math.max(l, 0.5), 0.65))]) }),
+    el('button', { className: 'mini', textContent: '−', title: 'Remove the last color', disabled: current.length <= 1,
+      onclick: () => setMine(current.slice(0, -1)) }),
+    el('button', { className: 'mini', textContent: '🎨 Shuffle', title: 'A fresh matching set',
+      onclick: () => {
+        const h0 = Math.random() * 360
+        const step = 22 + Math.random() * 45
+        setMine([0, 1, 2, 3, 4].map((i) => hslToHex((h0 + i * step) % 360, 0.95, 0.58 + (i % 2) * 0.06)))
+      } }),
+    el('span', { className: 'sep' }),
+    el('label', { className: 'lbl other' }, 'Other words', plain))
+}
+
+function drawTabs() {
+  $('tabs').replaceChildren(...TABS.map(([name]) => {
+    const b = el('button', { className: name === tab ? 'on' : '', textContent: name, role: 'tab',
+      onclick: () => { tab = name; drawTabs() } })
+    b.setAttribute('aria-selected', String(name === tab))
+    return b
+  }))
+  const keep = document.activeElement?.dataset?.key
+  const keys = TABS.find(([name]) => name === tab)[1].filter((k) => byKey[k])
+  $('tab').replaceChildren(...keys.map((k) => field(byKey[k])))
+  if (keep) $('tab').querySelector(`[data-key="${keep}"]`)?.focus()
+}
+
+function field(f) {
+  const v = values[f.key]
+  const hint = HINTS[f.key] ? el('div', { className: 'hint', textContent: HINTS[f.key] }) : ''
+  if (f.kind === 'bool') {
+    const sw = el('button', { className: v ? 'switch on' : 'switch', role: 'switch', onclick: () => save({ [f.key]: !v }) })
+    sw.setAttribute('aria-checked', String(v))
+    sw.setAttribute('aria-label', f.label)
+    return el('div', { className: 'field bool' }, el('div', { className: 'head' }, el('span', { className: 'name', textContent: f.label }), sw), hint)
+  }
+  const val = el('span', { className: 'val' })
+  const out = el('div', { className: 'field' }, el('div', { className: 'head' }, el('span', { className: 'name', textContent: f.label }), val))
+  if (f.key === 'font') {
+    out.append(el('div', { className: 'fonts' }, ...f.options.map((o) => {
+      const look = { ...values, font: o.value }
+      const b = el('button', { className: o.value === v ? 'font on' : 'font', title: o.label,
+        onclick: () => save({ font: o.value }) }, sample(o.label, { ...look, glow: 0, shadow: false, case: 'as_is' }, '#F3EEFF'))
+      b.setAttribute('aria-pressed', String(o.value === v))
+      return b
+    })))
+  } else if (f.kind === 'choice') {
+    const anim = ANIMATED[f.key]
+    out.append(el('div', { className: 'chips' }, ...f.options.map((o) => {
+      const label = el('span', { textContent: o.label })
+      const b = el('button', { className: o.value === v ? 'chip on' : 'chip', onclick: () => save({ [f.key]: o.value }) }, label)
+      b.setAttribute('aria-pressed', String(o.value === v))
+      if (anim) {
+        b.onpointerenter = () => {
+          const spec = anim(o.value)
+          if (!spec) return
+          const [frames, ms, easing, direction] = spec
+          label.getAnimations().forEach((a) => a.cancel())
+          label.animate(frames, { duration: ms * 1.3, easing, direction: direction || 'normal', iterations: f.key === 'idle' ? 2 : 1 })
+        }
+      }
+      return b
+    })))
+  } else if (f.kind === 'range') {
+    out.classList.add('range')
+    const [lo, hi] = f.range
+    const show = (x) => (val.textContent = f.key === 'sync' ? syncText(x) : `${x}${f.unit || ''}`)
+    show(v)
+    const input = el('input', { type: 'range', min: lo, max: hi, value: v, step: f.key === 'sync' ? 50 : 1 })
+    input.setAttribute('aria-label', f.label)
+    input.dataset.key = f.key
+    input.oninput = () => {
+      show(Number(input.value))
+      save({ [f.key]: Number(input.value) }, false, false)
+      if (f.key === 'sync') drawSync()
+    }
+    out.append(input)
+  }
+  if (hint) out.append(hint)
+  return out
+}
+
+// Now playing, and the lyrics app's state, every second.
+async function nowPlaying() {
+  const eq = $('eq')
+  const badge = $('badge')
+  const setBadge = (text, kind) => {
+    badge.hidden = !text
+    badge.textContent = text || ''
+    badge.className = `badge ${kind || ''}`
+  }
+  try {
+    feed = await (await fetch('/now', { cache: 'no-store' })).json()
+  } catch {
+    feed = null
+    $('title').textContent = 'The lyrics app is not running'
+    $('sub').textContent = 'Start Overlyric from its desktop shortcut.'
+    eq.className = 'eq'
+    setBadge('Offline', 'miss')
+    return
+  }
+  const f = feed
+  // The on/off key flips the switch from outside this page: follow it.
+  if (schema && f.settings && f.settings.on !== values.on && !('on' in pending)) {
+    values.on = f.settings.on
+    drawPower()
+  }
+  eq.className = f.playing ? 'eq on' : 'eq'
+  if (!f.title) {
+    $('title').textContent = 'Nothing playing'
+    $('sub').textContent = 'Play a song on Spotify or YouTube Music.'
+    setBadge('')
+  } else {
+    $('title').textContent = f.title
+    $('sub').textContent = [f.artist, f.playing && f.status === 'ok' && f.line ? `“${f.line}”` : ''].filter(Boolean).join('  ·  ')
+    if (!f.playing) setBadge('Paused')
+    else if (f.status === 'ok') setBadge('Synced lyrics', 'ok')
+    else if (f.status === 'searching') setBadge('Finding lyrics…', 'wait')
+    else setBadge('No synced lyrics', 'miss')
+  }
+  const live = $('live').classList.contains('on')
+  $('pnote').textContent = live && !(f.playing && f.status === 'ok') ? 'No song with lyrics playing: showing a demo' : ''
+}
+
+function previewMode(demo) {
+  $('live').classList.toggle('on', !demo)
+  $('demo').classList.toggle('on', demo)
+  $('preview').src = demo ? '/overlay?preview=1&demo=1' : '/overlay?preview=1'
+  nowPlaying()
+}
+
+$('power').onclick = () => save({ on: !values.on })
+$('earlier').onclick = () => nudge(100)
+$('later').onclick = () => nudge(-100)
+$('syncval').onclick = () => save({ sync: 0 })
+$('surprise').onclick = surprise
+$('reset').onclick = () => save({}, true)
+$('live').onclick = () => previewMode(false)
+$('demo').onclick = () => previewMode(true)
+setInterval(nowPlaying, 1000)
+load().then(nowPlaying)
+</script>

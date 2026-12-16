@@ -1,0 +1,12 @@
+<root>
+	<styles>
+		<include src="file://{resources}/styles/deadlock_lyrics/lyrics.css" />
+	</styles>
+	<scripts>
+		<include src="file://{resources}/scripts/deadlock_lyrics/lyrics.js" />
+	</scripts>
+	<Panel class="DLRoot" hittest="false">
+		<Panel id="DLStage" hittest="false" />
+		<Panel id="DLPill" hittest="false" />
+	</Panel>
+</root>

@@ -1,0 +1,91 @@
+/* Overlyric HUD layer for Deadlock. Words: slot (place and lean) > idle (looping motion) > label (in and out). */
+.DLRoot { width: 100%; height: 100%; }
+#DLStage { width: 100%; height: 100%; }
+
+.dlSlot { transform-origin: 50% 50%; }
+.dlIdle { transform-origin: 50% 50%; }
+.dlWord {
+	font-family: "Retail Demo", "Noto Sans", sans-serif;
+	font-weight: black;
+	color: #ffffff;
+	opacity: 0;
+	transform-origin: 50% 50%;
+	transition-property: opacity, transform;
+	transition-duration: 0.26s;
+	transition-timing-function: ease-out;
+}
+
+/* Starting poses; removing the class lets the word glide into place. */
+.dlIn_twist { transform: scale3d( 0, 1, 1 ) translate3d( 0px, 14px, 0px ); }
+.dlIn_pop { transform: scale3d( 0, 0, 1 ); }
+.dlIn_drop { transform: translate3d( 0px, -70px, 0px ); }
+.dlIn_rise { transform: translate3d( 0px, 34px, 0px ); }
+.dlIn_slide { transform: translate3d( -50px, 0px, 0px ); }
+.dlIn_spin { transform: rotateZ( -180deg ) scale3d( 0.2, 0.2, 1 ); }
+.dlIn_zoom { transform: scale3d( 3, 3, 1 ); }
+.dlIn_glitch { transform: translate3d( -12px, 4px, 0px ); }
+.dlShown { opacity: 1; transform: translate3d( 0px, 0px, 0px ) scale3d( 1, 1, 1 ); }
+
+/* Leaving. */
+.dlWord.dlOut { transition-timing-function: ease-in; }
+.dlOut_twist { opacity: 0; transform: scale3d( 0, 1, 1 ); }
+.dlOut_fade { opacity: 0; }
+.dlOut_fall { opacity: 0; transform: translate3d( 0px, 140px, 0px ) rotateZ( 25deg ); }
+.dlOut_rise { opacity: 0; transform: translate3d( 0px, -80px, 0px ) scale3d( 1.1, 1.1, 1 ); }
+.dlOut_scatter { opacity: 0; }
+.dlOut_shrink { opacity: 0; transform: scale3d( 0, 0, 1 ); }
+.dlOut_blur { opacity: 0; transform: scale3d( 1.3, 1.3, 1 ); blur: gaussian( 6 ); }
+
+/* While showing. Each word starts a little later (animation-delay set per word). */
+.dlIdle_float { animation-name: dlFloat; animation-duration: 2.6s; animation-iteration-count: infinite; animation-direction: alternate; animation-timing-function: ease-in-out; }
+.dlIdle_bounce { animation-name: dlBounce; animation-duration: 1.1s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.dlIdle_wave { animation-name: dlWave; animation-duration: 0.7s; animation-iteration-count: infinite; animation-direction: alternate; animation-timing-function: ease-in-out; }
+.dlIdle_sway { animation-name: dlSway; animation-duration: 1.8s; animation-iteration-count: infinite; animation-direction: alternate; animation-timing-function: ease-in-out; }
+.dlIdle_pulse { animation-name: dlPulse; animation-duration: 0.45s; animation-iteration-count: infinite; animation-direction: alternate; animation-timing-function: ease-in-out; }
+.dlIdle_jelly { animation-name: dlJelly; animation-duration: 1.2s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.dlIdle_shake { animation-name: dlShake; animation-duration: 0.26s; animation-iteration-count: infinite; animation-timing-function: linear; }
+
+@keyframes 'dlFloat' { 0% { transform: translate3d( 0px, -4px, 0px ); } 100% { transform: translate3d( 0px, 4px, 0px ); } }
+@keyframes 'dlBounce' {
+	0% { transform: translate3d( 0px, 0px, 0px ) scale3d( 1, 1, 1 ); }
+	20% { transform: translate3d( 0px, -16px, 0px ) scale3d( 0.95, 1.06, 1 ); }
+	42% { transform: translate3d( 0px, 0px, 0px ) scale3d( 1.08, 0.92, 1 ); }
+	55% { transform: translate3d( 0px, 0px, 0px ) scale3d( 1, 1, 1 ); }
+	100% { transform: translate3d( 0px, 0px, 0px ) scale3d( 1, 1, 1 ); }
+}
+@keyframes 'dlWave' { 0% { transform: translate3d( 0px, 6px, 0px ); } 100% { transform: translate3d( 0px, -6px, 0px ); } }
+@keyframes 'dlSway' { 0% { transform: rotateZ( -6deg ); } 100% { transform: rotateZ( 6deg ); } }
+@keyframes 'dlPulse' { 0% { transform: scale3d( 1, 1, 1 ); } 100% { transform: scale3d( 1.13, 1.13, 1 ); } }
+@keyframes 'dlJelly' {
+	0% { transform: scale3d( 1, 1, 1 ); }
+	25% { transform: scale3d( 1.15, 0.85, 1 ); }
+	50% { transform: scale3d( 0.9, 1.1, 1 ); }
+	75% { transform: scale3d( 1.05, 0.95, 1 ); }
+	100% { transform: scale3d( 1, 1, 1 ); }
+}
+@keyframes 'dlShake' {
+	0% { transform: translate3d( 0px, 0px, 0px ); }
+	25% { transform: translate3d( 1px, -1px, 0px ) rotateZ( 1.5deg ); }
+	50% { transform: translate3d( -1px, 1px, 0px ); }
+	75% { transform: translate3d( 1px, 1px, 0px ) rotateZ( -1.5deg ); }
+	100% { transform: translate3d( 0px, 0px, 0px ); }
+}
+
+/* The now-playing bar. */
+#DLPill {
+	horizontal-align: center;
+	vertical-align: top;
+	margin-top: 14px;
+	flow-children: right;
+	padding: 6px 16px 6px 16px;
+	border-radius: 16px;
+	background-color: #14062Bcc;
+	max-width: 1100px;
+	transition-property: opacity;
+	transition-duration: 0.35s;
+}
+#DLPill.dlHidden { opacity: 0; }
+.dlPillText { font-family: "Retail Demo", "Noto Sans", sans-serif; font-weight: bold; font-size: 15px; color: #ffffff; padding: 1px 5px 1px 5px; border-radius: 8px; }
+.dlPillTime { color: #ffffff8c; margin-right: 6px; }
+.dlPillDot { width: 8px; height: 8px; border-radius: 4px; margin: 7px 10px 0px 0px; }
+.dlPillNext { color: #ffffff66; margin-left: 10px; }

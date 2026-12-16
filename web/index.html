@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlyric bridge</title>
+<!--
+  Bridge for the Overlyric HUD mod (Deadlock). Deadlock's UI can only open https pages,
+  so this page (hosted on Netlify) reads the lyrics companion on this PC at
+  http://127.0.0.1:8765/now and hands each update to the game through the page
+  title: "dll:" + JSON. Opened in a normal browser it shows what it would send.
+  It sends nothing anywhere else.
+-->
+<style>
+  body { margin: 0; padding: 24px; background: #0e0c14; color: #f1ecff; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  h1 { font: 900 20px "Segoe UI Black", sans-serif; margin: 0 0 8px; }
+  pre { white-space: pre-wrap; word-break: break-all; color: #9b93ad; }
+</style>
+<h1>Overlyric bridge</h1>
+<p id="state">Starting…</p>
+<pre id="raw"></pre>
+<script>
+'use strict'
+const URL_NOW = 'http://127.0.0.1:8765/now'
+const HUD_KEYS = ['accent', 'accent_size', 'glow', 'shadow', 'size', 'case', 'reveal', 'enter', 'idle', 'exit', 'leave',
+  'speed', 'place', 'tilt', 'curve', 'lines', 'stay', 'clear_center', 'pill']
+let seq = 0
+let sig = ''
+let sentAt = 0
+let offline = false
+
+function send(text) {
+  document.title = text
+  document.getElementById('raw').textContent = text
+}
+
+async function tick() {
+  let f
+  try {
+    f = await (await fetch(URL_NOW, { cache: 'no-store' })).json()
+  } catch {
+    if (!offline || Date.now() - sentAt > 1000) {
+      offline = true
+      sentAt = Date.now()
+      send('dll:off:' + ++seq)
+      document.getElementById('state').textContent = 'The lyrics companion is not running on this PC.'
+    }
+    return
+  }
+  offline = false
+  const now = Date.now()
+  const s = `${f.rev}|${f.srev}|${f.playing}`
+  // A new line, new settings or play/pause go out at once; otherwise a heartbeat each second for the clock.
+  if (s === sig && now - sentAt < 1000) return
+  sig = s
+  sentAt = now
+  const S = {}
+  for (const k of HUD_KEYS) S[k] = f.settings[k]
+  send('dll:' + JSON.stringify({
+    s: ++seq, st: f.status, p: f.playing && f.settings.on !== false, ti: f.title, ar: f.artist, i: f.index, l: f.line, n: f.next,
+    lm: f.line_ms, nm: f.next_ms, pm: f.position_ms, sr: f.srev, S, C: f.colors,
+  }))
+  document.getElementById('state').textContent = f.title ? `${f.artist} — ${f.title}` : 'Nothing playing.'
+}
+setInterval(tick, 150)
+tick()
+</script>
